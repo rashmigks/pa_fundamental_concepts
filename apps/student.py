@@ -1,5 +1,12 @@
+import sys
 from pathlib import Path
 import streamlit as st
+
+# Add the root directory (pa_fundamental_concepts) to the Python path
+root_dir = Path(__file__).resolve().parent.parent
+if str(root_dir) not in sys.path:
+    sys.path.append(str(root_dir))
+  
 from common.core import load
 st.set_page_config(page_title='BAN 840 | Model fitting',layout='wide')
 st.title('BAN 840 | AI-assisted numerical prediction')
