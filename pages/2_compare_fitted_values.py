@@ -94,14 +94,20 @@ if st.session_state.actual:
                 st.success(f'Added or replaced {len(team_values)} teams.')
             except ValueError as e:st.error(str(e))
     selected=st.multiselect('Teams to display',list(st.session_state.teams),default=list(st.session_state.teams))
+    with st.expander('Graph settings'):
+        observation_range=st.slider('Observation position range',min_value=1,max_value=n,value=(1,min(10,n)),step=1)
+    first_observation,last_observation=observation_range
+    start_index=first_observation-1
+    end_index=last_observation
+    observation_numbers=list(range(1,n+1))
+    visible_observations=observation_numbers[start_index:end_index]
     fig=go.Figure()
-    x=list(range(1,n+1))
-    fig.add_trace(go.Scatter(x=x,y=st.session_state.actual['values'],mode='markers',name='Actual',marker=dict(color='#172B4D',size=10,symbol='circle')))
+    fig.add_trace(go.Scatter(x=visible_observations,y=st.session_state.actual['values'][start_index:end_index],mode='markers',name='Actual',marker=dict(color='#172B4D',size=10,symbol='circle')))
     colors=['#0078D4','#E66C37','#107C41','#8B5CF6','#D13438','#B8860B','#008B8B']
     symbols=['diamond','square','triangle-up','x','star','cross','triangle-down']
     for i,team in enumerate(selected):
         record=st.session_state.teams[team]
-        fig.add_trace(go.Scatter(x=x,y=record['values'],mode='markers',name=f"{team} | {record['family']}",marker=dict(color=colors[i%len(colors)],symbol=symbols[i%len(symbols)],size=9),opacity=.78))
+        fig.add_trace(go.Scatter(x=visible_observations,y=record['values'][start_index:end_index],mode='markers',name=f"{team} | {record['family']}",marker=dict(color=colors[i%len(colors)],symbol=symbols[i%len(symbols)],size=9),opacity=.78))
     fig.update_layout(height=540,xaxis_title='Observation #',yaxis_title='Annual willingness to pay ($)',plot_bgcolor='white',legend_title='Actual / fitted series')
     fig.update_xaxes(showgrid=True,gridcolor='#e1e7ee');fig.update_yaxes(showgrid=True,gridcolor='#e1e7ee')
     st.plotly_chart(fig,use_container_width=True)
@@ -110,7 +116,7 @@ if st.session_state.actual:
         summary=pd.DataFrame([{'Team':k,'Technique':v['family'],'Observations':len(v['values'])} for k,v in st.session_state.teams.items()])
         st.dataframe(summary,hide_index=True)
         if st.button('Remove all teams'):st.session_state.teams={};st.rerun()
-        export=pd.DataFrame({'observation_number':x,'actual':st.session_state.actual['values']})
+        export=pd.DataFrame({'observation_number':observation_numbers,'actual':st.session_state.actual['values']})
         for team,record in st.session_state.teams.items():export[f'{team} ({record["family"]})']=record['values']
         st.download_button('Export comparison CSV',export.to_csv(index=False),'BAN840_comparison.csv','text/csv')
 else:st.info('Paste actual values to begin.')
