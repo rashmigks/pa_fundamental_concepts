@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import io
 import pandas as pd
 import plotly.graph_objects as go
@@ -81,11 +82,20 @@ if st.session_state.actual:
         except ValueError as e:st.error(str(e))
     if parsed:
         ids,team_values=parsed
+        default_families=[
+            'Multiple linear regression',
+            'Ridge regression',
+            'Regression tree',
+            'Random forest',
+            'Neural network',
+        ]
+        default_families=(default_families+['Other']*len(team_values))[:len(team_values)]
+        team_signature=hashlib.sha256('\0'.join(team_values).encode()).hexdigest()[:12]
         family_text=st.text_input(
             'Model families (comma-separated, in team order)',
-            value='Multiple linear regression, Ridge regression, Regression tree, Random forest, Neural network',
+            value=', '.join(default_families),
             help=f'Enter one family for each team, in this order: {", ".join(team_values)}',
-            key='team_families_input'
+            key=f'team_families_input_{team_signature}'
         )
         if st.button('Add / replace all teams'):
             try:
@@ -128,3 +138,10 @@ if st.session_state.actual:
         for team,record in st.session_state.teams.items():export[f'{team} ({record["family"]})']=record['values']
         st.download_button('Export comparison CSV',export.to_csv(index=False),'BAN840_comparison.csv','text/csv')
 else:st.info('Paste actual values to begin.')
+st.subheader('Discussion questions')
+st.markdown(
+    '- Which model provides the best fit?\n'
+    '- How can we tell?\n'
+    '- Why do fitted values differ between models?\n'
+    '- Is visual inspection sufficient to identify the best model?'
+)
