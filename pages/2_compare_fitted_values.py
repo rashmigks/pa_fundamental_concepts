@@ -4,8 +4,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-st.set_page_config(page_title='BAN 840 | Instructor 1',layout='wide')
-st.title('Instructor 1: Compare actual and fitted values')
+st.set_page_config(page_title='BAN 840 | Prediction Lab',layout='wide')
+st.title('Compare actual and fitted values')
 st.caption('Paste Excel columns. Each row represents one observation; observation number is its position in the actual dataset.')
 if 'actual' not in st.session_state: st.session_state.actual=None
 if 'teams' not in st.session_state: st.session_state.teams={}
