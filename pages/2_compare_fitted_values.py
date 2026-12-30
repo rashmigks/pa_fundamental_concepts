@@ -1,3 +1,4 @@
+import csv
 import io
 import pandas as pd
 import plotly.graph_objects as go
@@ -26,6 +27,32 @@ def _number(v):
     try:float(v);return True
     except (ValueError,TypeError):return False
 
+def parse_team_values(text):
+    lines=[line for line in text.splitlines() if line.strip()]
+    if not lines:raise ValueError('Paste a table with a header row and fitted values.')
+    delimiter='\t' if '\t' in lines[0] else ','
+    rows=[[cell.strip() for cell in row] for row in csv.reader(io.StringIO(text),delimiter=delimiter) if any(cell.strip() for cell in row)]
+    headers=rows[0]
+    if len(headers)<2:raise ValueError('Include one column for each team.')
+    has_ids=headers[0].lower() in ('observation','observation_number','observation #','customer_id','id')
+    team_names=headers[1:] if has_ids else headers
+    if any(not name for name in team_names):raise ValueError('Every fitted-value column needs a team name.')
+    if len({name.casefold() for name in team_names})!=len(team_names):raise ValueError('Team names must be unique.')
+    if len(rows)<2:raise ValueError('No fitted-value rows found.')
+    if any(len(row)!=len(headers) for row in rows[1:]):raise ValueError('Every row must contain one value per column.')
+    ids=[row[0] for row in rows[1:]] if has_ids else None
+    if ids and any(not observation_id for observation_id in ids):raise ValueError('Observation IDs cannot be empty.')
+    if ids and len(set(ids))!=len(ids):raise ValueError('Duplicate observation IDs.')
+    offset=1 if has_ids else 0
+    values={}
+    for column,team in enumerate(team_names):
+        try:team_values=[float(row[column+offset]) for row in rows[1:]]
+        except ValueError:raise ValueError(f'Fitted values for {team} must be numeric.') from None
+        if not all(pd.notna(value) and abs(value)!=float('inf') for value in team_values):
+            raise ValueError(f'Fitted values for {team} must be finite.')
+        values[team]=team_values
+    return ids,values
+
 with st.expander('Step 1: Paste actual values',expanded=st.session_state.actual is None):
     actual_text=st.text_area('Paste actual values, optionally with customer_id in the first column',height=170,key='actual_input')
     if st.button('Set actual values'):
@@ -37,24 +64,35 @@ with st.expander('Step 1: Paste actual values',expanded=st.session_state.actual 
         except Exception as e:st.error(str(e))
 if st.session_state.actual:
     n=len(st.session_state.actual['values'])
-    st.subheader('Step 2: Paste fitted values for each team')
-    with st.form('add_team'):
-        name=st.text_input('Team name or ID')
-        family=st.selectbox('Modeling technique',['Mean baseline','Linear regression','Ridge regression','Polynomial regression','Decision tree','Random forest','Gradient boosting','Other'])
-        text=st.text_area('Paste fitted values in actual-observation order, or paste ID and fitted value columns',height=140)
-        add=st.form_submit_button('Add / replace team')
-    if add:
+    st.subheader('Step 2: Paste fitted values for all teams')
+    st.caption('Paste a table with team names in the header row and one fitted-value column per team. You may include an observation ID column first. Excel tabs and comma-separated values are supported.')
+    text=st.text_area('Paste all team fitted values',height=180,key='all_team_values')
+    parsed=None
+    if text.strip():
         try:
-            if not name.strip():raise ValueError('Enter a team name.')
-            ids,vals=parse(text,'fitted')
-            if len(vals)!=n:raise ValueError(f'Expected {n} fitted values; received {len(vals)}.')
-            actual_ids=st.session_state.actual['ids']
-            if ids:
-                if set(ids)!=set(actual_ids):raise ValueError('IDs must match actual observations.')
-                lookup=dict(zip(ids,vals));vals=[lookup[k] for k in actual_ids]
-            st.session_state.teams[name.strip()]={'family':family,'values':vals}
-            st.success(f'Added {name} ({family}).')
-        except Exception as e:st.error(str(e))
+            parsed=parse_team_values(text)
+        except ValueError as e:st.error(str(e))
+    if parsed:
+        ids,team_values=parsed
+        families=['Mean baseline','Linear regression','Ridge regression','Polynomial regression','Decision tree','Random forest','Gradient boosting','Other']
+        team_families={}
+        for team in team_values:
+            previous=st.session_state.teams.get(team,{}).get('family','Other')
+            default=families.index(previous) if previous in families else families.index('Other')
+            team_families[team]=st.selectbox(f'Modeling technique for {team}',families,index=default,key=f'team_family_{team}')
+        if st.button('Add / replace all teams'):
+            try:
+                if any(len(values)!=n for values in team_values.values()):
+                    raise ValueError(f'Each team must have {n} fitted values.')
+                actual_ids=st.session_state.actual['ids']
+                if ids:
+                    if set(ids)!=set(actual_ids):raise ValueError('IDs must match actual observations.')
+                    lookup={team:dict(zip(ids,values)) for team,values in team_values.items()}
+                    team_values={team:[lookup[team][observation_id] for observation_id in actual_ids] for team in team_values}
+                for team,values in team_values.items():
+                    st.session_state.teams[team]={'family':team_families[team],'values':values}
+                st.success(f'Added or replaced {len(team_values)} teams.')
+            except ValueError as e:st.error(str(e))
     selected=st.multiselect('Teams to display',list(st.session_state.teams),default=list(st.session_state.teams))
     fig=go.Figure()
     x=list(range(1,n+1))
