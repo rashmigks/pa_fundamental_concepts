@@ -3,6 +3,12 @@ import hmac
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+
+# Add the root directory (pa_fundamental_concepts) to the Python path
+root_dir = Path(__file__).resolve().parent.parent
+if str(root_dir) not in sys.path:
+    sys.path.append(str(root_dir))
+    
 from common.core import load
 from common.storage import read
 st.set_page_config(page_title='BAN 840 | Instructor model comparison',layout='wide')
