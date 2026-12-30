@@ -22,8 +22,8 @@ intercept = y_mean - slope * x_mean
 
 # Candidate B is an alternative line, provided to compare its residual errors.
 candidates = {
-    'Candidate A (least squares)': (slope, intercept),
-    'Candidate B (alternative)': (1.0, 200.0),
+    'Candidate A': (slope, intercept),
+    'Candidate B': (1.0, 200.0),
 }
 
 fit_results = []
