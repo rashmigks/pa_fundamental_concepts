@@ -9,7 +9,7 @@ import streamlit as st
 root_dir = Path(__file__).resolve().parent.parent
 if str(root_dir) not in sys.path:
     sys.path.append(str(root_dir))
-    
+
 from common.core import load
 from common.storage import read
 st.set_page_config(page_title='BAN 840 | Instructor model comparison',layout='wide')
@@ -144,3 +144,4 @@ if not chosen_rows.empty:
     scatter.add_shape(type='line',x0=low,y0=low,x1=high,y1=high,line=dict(color='gray',dash='dash'))
     st.plotly_chart(scatter,use_container_width=True)
 st.warning('Training fit is not out-of-sample validation.')
+
