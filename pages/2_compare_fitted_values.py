@@ -127,4 +127,10 @@ if st.session_state.actual:
         export=pd.DataFrame({'observation_number':observation_numbers,'actual':st.session_state.actual['values']})
         for team,record in st.session_state.teams.items():export[f'{team} ({record["family"]})']=record['values']
         st.download_button('Export comparison CSV',export.to_csv(index=False),'BAN840_comparison.csv','text/csv')
+        st.subheader('Discussion questions')
+        st.markdown(
+         '- Which model provides the best fit?\n'
+         '- Why do fitted values differ between models?\n'
+         '- Is visual inspection sufficient to identify the best model?'
+         )
 else:st.info('Paste actual values to begin.')
