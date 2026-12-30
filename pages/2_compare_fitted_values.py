@@ -53,6 +53,13 @@ def parse_team_values(text):
         values[team]=team_values
     return ids,values
 
+def parse_team_families(text,team_names):
+    families=[family.strip() for family in text.split(',')]
+    if len(families)!=len(team_names):
+        raise ValueError(f'Enter exactly {len(team_names)} model families, separated by commas.')
+    if any(not family for family in families):raise ValueError('Model families cannot be empty.')
+    return dict(zip(team_names,families))
+
 with st.expander('Step 1: Paste actual values',expanded=st.session_state.actual is None):
     actual_text=st.text_area('Paste actual values, optionally with customer_id in the first column',height=170,key='actual_input')
     if st.button('Set actual values'):
@@ -74,14 +81,15 @@ if st.session_state.actual:
         except ValueError as e:st.error(str(e))
     if parsed:
         ids,team_values=parsed
-        families=['Mean baseline','Linear regression','Ridge regression','Polynomial regression','Decision tree','Random forest','Gradient boosting','Other']
-        team_families={}
-        for team in team_values:
-            previous=st.session_state.teams.get(team,{}).get('family','Other')
-            default=families.index(previous) if previous in families else families.index('Other')
-            team_families[team]=st.selectbox(f'Modeling technique for {team}',families,index=default,key=f'team_family_{team}')
+        family_text=st.text_input(
+            'Model families (comma-separated, in team order)',
+            value='Multiple linear regression, Ridge regression, Regression tree, Random forest, Neural network',
+            help=f'Enter one family for each team, in this order: {", ".join(team_values)}',
+            key='team_families_input'
+        )
         if st.button('Add / replace all teams'):
             try:
+                team_families=parse_team_families(family_text,list(team_values))
                 if any(len(values)!=n for values in team_values.values()):
                     raise ValueError(f'Each team must have {n} fitted values.')
                 actual_ids=st.session_state.actual['ids']
