@@ -12,7 +12,6 @@ st.set_page_config(page_title='BAN 840 | Prediction Lab',layout='wide')
 st.title('BAN 840 | Prediction Lab' | Data Download)
 folder=Path(__file__).resolve().parents[1]/'data'
 train=load(folder/'training.csv')
-validation=load(folder/'validation.csv')
-st.subheader('1. Download the training data')
+st.subheader('Download the training data')
 st.dataframe(train.head(8),hide_index=True)
 st.download_button('Download training CSV',train.to_csv(index=False),'BAN840_training.csv','text/csv')
