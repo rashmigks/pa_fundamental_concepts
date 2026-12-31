@@ -158,6 +158,11 @@ if error_formula is not None:
                 'errors': errors,
                 'sum': error_sum,
                 'mean': error_sum / len(errors),
+                'root_mean': (
+                    math.sqrt(error_sum / len(errors))
+                    if error_sum >= 0
+                    else None
+                ),
             }
     except ValueError as error:
         errors_by_model = None
@@ -249,7 +254,11 @@ if errors_by_model:
         xanchor='left',
         yanchor='top',
         text='<b>Error summary</b><br>' + '<br>'.join(
-            f'{name}: sum {values["sum"]:,.2f}, mean {values["mean"]:,.2f}'
+            f'{name}: sum {values["sum"]:,.2f}, mean {values["mean"]:,.2f}, '
+            f'root mean {values["root_mean"]:,.2f}'
+            if values['root_mean'] is not None
+            else f'{name}: sum {values["sum"]:,.2f}, mean {values["mean"]:,.2f}, '
+            'root mean N/A'
             for name, values in errors_by_model.items()
         ),
         align='left',
@@ -284,18 +293,23 @@ elif error_formula is None:
     st.caption('Select an error calculation to display residuals and summaries.')
 elif errors_by_model is not None:
     st.code(f'error = {error_formula}', language='text')
-    for result in selected_results:
-        total_column, average_column = st.columns(2)
-        error_summary = errors_by_model[result['name']]
-        total_column.metric(
-            f"{result['name']} sum of errors",
-            f"{error_summary['sum']:,.4f}",
-        )
-        average_column.metric(
-            f"{result['name']} mean error",
-            f"{error_summary['mean']:,.4f}",
-        )
+    st.table(
+        [
+            {
+                'Model': result['name'],
+                'Sum of errors': errors_by_model[result['name']]['sum'],
+                'Mean error': errors_by_model[result['name']]['mean'],
+                'Root mean': (
+                    errors_by_model[result['name']]['root_mean']
+                    if errors_by_model[result['name']]['root_mean'] is not None
+                    else 'N/A'
+                ),
+            }
+            for result in selected_results
+        ]
+    )
     st.caption(
         'The sum and average use the selected calculation as-is; signed errors '
-        'can cancel one another.'
+        'can cancel one another. Root mean is the square root of the mean '
+        'calculated error; it is N/A when that mean is negative.'
     )
