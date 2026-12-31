@@ -96,6 +96,14 @@ for name, (candidate_slope, candidate_intercept) in candidates.items():
         }
     )
 
+st.subheader('Regression equations')
+for result in fit_results:
+    st.markdown(
+        f"**{result['name']}:** "
+        f"Predicted WTP = {result['slope']:.2f} × prior spend "
+        f"{result['intercept']:+,.2f}"
+    )
+
 st.subheader('Select candidate models and error calculation')
 selected_models = st.multiselect(
     'Candidate models to display',
@@ -158,15 +166,6 @@ if error_formula is not None:
     except ValueError as error:
         errors_by_model = None
         st.error(f'Unable to calculate errors: {error}')
-
-if selected_results:
-    st.subheader('Regression equations')
-    for result in selected_results:
-        st.markdown(
-            f"**{result['name']}:** "
-            f"Predicted WTP = {result['slope']:.2f} × prior spend "
-            f"{result['intercept']:+,.2f}"
-        )
 
 fig = go.Figure()
 fig.add_trace(
@@ -289,30 +288,6 @@ elif error_formula is None:
     st.caption('Select an error calculation to display residuals and summaries.')
 elif errors_by_model is not None:
     st.code(f'error = {error_formula}', language='text')
-    st.dataframe(
-        [
-            {
-                'Candidate': result['name'],
-                'Observation': index,
-                'Prior annual spend ($)': spend,
-                'Actual WTP ($)': actual,
-                'Fitted WTP ($)': round(fitted, 2),
-                'Calculated error': round(error_value, 4),
-            }
-            for result in selected_results
-            for index, (spend, actual, fitted, error_value) in enumerate(
-                zip(
-                    prior_spend,
-                    actual_wtp,
-                    predictions_by_model[result['name']],
-                    errors_by_model[result['name']]['errors'],
-                ),
-                start=1,
-            )
-        ],
-        hide_index=True,
-        use_container_width=True,
-    )
     for result in selected_results:
         total_column, average_column = st.columns(2)
         error_summary = errors_by_model[result['name']]
