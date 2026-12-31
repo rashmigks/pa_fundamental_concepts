@@ -1,5 +1,65 @@
+import ast
+import math
+import operator
+
 import plotly.graph_objects as go
 import streamlit as st
+
+
+def calculate_error(expression, actual, fitted):
+    if len(expression) > 120:
+        raise ValueError('Keep the error formula under 120 characters.')
+    try:
+        expression_tree = ast.parse(expression, mode='eval')
+    except SyntaxError:
+        raise ValueError('Enter a valid arithmetic formula.') from None
+
+    binary_operators = {
+        ast.Add: operator.add,
+        ast.Sub: operator.sub,
+        ast.Mult: operator.mul,
+        ast.Div: operator.truediv,
+        ast.Pow: operator.pow,
+    }
+    unary_operators = {ast.UAdd: operator.pos, ast.USub: operator.neg}
+
+    def evaluate(node):
+        if isinstance(node, ast.Expression):
+            return evaluate(node.body)
+        if isinstance(node, ast.Name) and node.id in ('actual', 'fitted'):
+            return actual if node.id == 'actual' else fitted
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return float(node.value)
+        if isinstance(node, ast.BinOp) and type(node.op) in binary_operators:
+            left = evaluate(node.left)
+            right = evaluate(node.right)
+            if isinstance(node.op, ast.Pow) and abs(right) > 10:
+                raise ValueError('Use an exponent between -10 and 10.')
+            if isinstance(node.op, ast.Div) and right == 0:
+                raise ValueError('The formula divides by zero.')
+            return binary_operators[type(node.op)](left, right)
+        if isinstance(node, ast.UnaryOp) and type(node.op) in unary_operators:
+            return unary_operators[type(node.op)](evaluate(node.operand))
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == 'abs'
+            and len(node.args) == 1
+            and not node.keywords
+        ):
+            return abs(evaluate(node.args[0]))
+        raise ValueError(
+            'Use actual, fitted, numbers, +, -, *, /, **, and abs(...).'
+        )
+
+    try:
+        value = evaluate(expression_tree)
+    except (ArithmeticError, OverflowError):
+        raise ValueError('The formula result is outside the numeric range.') from None
+    if not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError('The formula must produce a finite number.')
+    return value
+
 
 st.set_page_config(page_title='BAN 840 | Assessing Model Fit', layout='wide')
 st.title('Assessing model fit')
@@ -28,21 +88,58 @@ candidates = {
 
 fit_results = []
 for name, (candidate_slope, candidate_intercept) in candidates.items():
-    predictions = [
-        candidate_slope * x + candidate_intercept for x in prior_spend
-    ]
-    rmse = (
-        sum((actual - predicted) ** 2 for actual, predicted in zip(actual_wtp, predictions))
-        / len(actual_wtp)
-    ) ** 0.5
     fit_results.append(
         {
             'name': name,
             'slope': candidate_slope,
             'intercept': candidate_intercept,
-            'rmse': rmse,
         }
     )
+
+st.subheader('Choose how to calculate prediction errors')
+selected_candidate = st.selectbox(
+    'Candidate model for error calculations',
+    [result['name'] for result in fit_results],
+)
+selected_result = next(
+    result for result in fit_results if result['name'] == selected_candidate
+)
+error_formulas = {
+    'Fitted − actual': 'fitted - actual',
+    'Actual − fitted': 'actual - fitted',
+    'Absolute error': 'abs(fitted - actual)',
+    'Squared error': '(fitted - actual) ** 2',
+    'Absolute percentage error (%)': 'abs((fitted - actual) / actual) * 100',
+}
+error_choice = st.selectbox(
+    'Error calculation',
+    [*error_formulas, 'Custom formula'],
+)
+if error_choice == 'Custom formula':
+    error_formula = st.text_input(
+        'Formula',
+        value='fitted - actual',
+        help=(
+            'Use actual and fitted as variables. Supported operators: +, -, *, /, **; '
+            'abs(...) is also available.'
+        ),
+        max_chars=120,
+    )
+else:
+    error_formula = error_formulas[error_choice]
+
+selected_predictions = [
+    selected_result['slope'] * spend + selected_result['intercept']
+    for spend in prior_spend
+]
+calculated_errors = None
+try:
+    calculated_errors = [
+        calculate_error(expression=error_formula, actual=actual, fitted=fitted)
+        for actual, fitted in zip(actual_wtp, selected_predictions)
+    ]
+except ValueError as error:
+    st.error(f'Unable to calculate errors: {error}')
 
 fig = go.Figure()
 fig.add_trace(
@@ -71,6 +168,46 @@ for result, color in zip(fit_results, colors):
         )
     )
 
+if calculated_errors is not None:
+    error_color = colors[[result['name'] for result in fit_results].index(selected_candidate)]
+    error_line_x = []
+    error_line_y = []
+    error_midpoints = []
+    for spend, actual, fitted in zip(prior_spend, actual_wtp, selected_predictions):
+        error_line_x.extend([spend, spend, None])
+        error_line_y.extend([actual, fitted, None])
+        error_midpoints.append((actual + fitted) / 2)
+    fig.add_trace(
+        go.Scatter(
+            x=error_line_x,
+            y=error_line_y,
+            mode='lines',
+            name=f'Prediction errors: {selected_candidate}',
+            line=dict(color=error_color, width=2, dash='dot'),
+            hoverinfo='skip',
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=prior_spend,
+            y=error_midpoints,
+            mode='markers+text',
+            name='Calculated errors',
+            marker=dict(color=error_color, size=5),
+            text=[f'{value:,.2f}' for value in calculated_errors],
+            textposition='middle right',
+            textfont=dict(color=error_color, size=11),
+            customdata=list(zip(actual_wtp, selected_predictions, calculated_errors)),
+            hovertemplate=(
+                'Prior spend: $%{x:,.0f}<br>'
+                'Actual: $%{customdata[0]:,.2f}<br>'
+                'Fitted: $%{customdata[1]:,.2f}<br>'
+                'Calculated error: %{customdata[2]:,.4f}<extra></extra>'
+            ),
+            showlegend=False,
+        )
+    )
+
 fig.update_layout(
     height=540,
     xaxis_title='Prior annual spend ($)',
@@ -92,15 +229,36 @@ for result in fit_results:
 
 st.subheader('Compare prediction errors')
 st.caption(
-    'Candidate B is an alternative comparison line. RMSE summarizes how far '
-    'predictions are from actual values; lower RMSE indicates a closer fit '
-    'for these observations.'
+    'Vertical dotted lines connect each actual value to its fitted value for '
+    'the selected candidate. Labels show the chosen calculation; hover over a '
+    'label for the actual and fitted values. Custom formulas may use actual, '
+    'fitted, arithmetic operators, and abs(...).'
 )
-st.dataframe(
-    [
-        {'Candidate': result['name'], 'RMSE ($)': round(result['rmse'], 2)}
-        for result in fit_results
-    ],
-    hide_index=True,
-    use_container_width=True,
-)
+if calculated_errors is not None:
+    st.code(f'error = {error_formula}', language='text')
+    st.dataframe(
+        [
+            {
+                'Observation': index,
+                'Prior annual spend ($)': spend,
+                'Actual WTP ($)': actual,
+                'Fitted WTP ($)': round(fitted, 2),
+                'Calculated error': round(error_value, 4),
+            }
+            for index, (spend, actual, fitted, error_value) in enumerate(
+                zip(prior_spend, actual_wtp, selected_predictions, calculated_errors),
+                start=1,
+            )
+        ],
+        hide_index=True,
+        use_container_width=True,
+    )
+    total_error = sum(calculated_errors)
+    average_error = total_error / len(calculated_errors)
+    total_column, average_column = st.columns(2)
+    total_column.metric('Sum of calculated errors', f'{total_error:,.4f}')
+    average_column.metric('Average calculated error', f'{average_error:,.4f}')
+    st.caption(
+        'The sum and average use the selected calculation as-is; signed errors '
+        'can cancel one another.'
+    )
