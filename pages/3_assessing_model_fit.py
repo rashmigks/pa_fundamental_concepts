@@ -69,21 +69,12 @@ st.caption(
 )
 
 prior_spend = [1000, 1500, 2000, 2500, 3000]
-actual_wtp = [1300, 1600, 2200, 2450, 3100]
+actual_wtp = [1515, 2005, 2495, 2985, 3500]
 
-# Candidate A is the ordinary least-squares line through all five observations.
-x_mean = sum(prior_spend) / len(prior_spend)
-y_mean = sum(actual_wtp) / len(actual_wtp)
-slope = sum(
-    (x - x_mean) * (y - y_mean)
-    for x, y in zip(prior_spend, actual_wtp)
-) / sum((x - x_mean) ** 2 for x in prior_spend)
-intercept = y_mean - slope * x_mean
-
-# Candidate B is an alternative line, provided to compare its residual errors.
+# The lines illustrate how total signed error and squared error can rank fits differently.
 candidates = {
-    'Candidate A': (slope, intercept),
-    'Candidate B': (1.0, 200.0),
+    'Candidate A': (1.0, 500.0),
+    'Candidate B': (0.996, 512.0),
 }
 
 fit_results = []
@@ -103,6 +94,11 @@ for result in fit_results:
         f"Predicted WTP = {result['slope']:.2f} × prior spend "
         f"{result['intercept']:+,.2f}"
     )
+st.caption(
+    'Using fitted − actual, Candidate A has the lower signed-error sum '
+    '(0 vs. 20), while Candidate B has the lower sum of squared errors '
+    '(420 vs. 500).'
+)
 
 st.subheader('Select candidate models and error calculation')
 selected_models = st.multiselect(
