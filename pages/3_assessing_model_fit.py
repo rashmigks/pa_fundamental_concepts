@@ -313,3 +313,9 @@ elif errors_by_model is not None:
         'can cancel one another. Root mean is the square root of the mean '
         'calculated error; it is N/A when that mean is negative.'
     )
+st.subheader('Discussion questions')
+st.markdown(
+    '- The best-fit model does very well on surveyed customers.\n'
+    '- Will it also perform well in predicting the willingness to pay for customers that have not been surveyed?\n'
+    '- How can we tell?\n'
+)
