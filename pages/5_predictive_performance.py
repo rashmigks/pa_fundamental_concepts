@@ -259,3 +259,9 @@ st.radio(
     key='predictive_performance_ensemble',
     disabled=not teams,
 )
+st.subheader('Discussion questions')
+st.markdown(
+    '- How confident are you in your model's predictions?\n'
+    '- If the model predicts $85, what can we conclude about the customer’s willingness to pay?\n'
+    '- How can we incorporate the estimation uncertainty into our results and decisions?\n'
+)
