@@ -9,7 +9,7 @@ if str(root_dir) not in sys.path:
   
 from common.core import load
 st.set_page_config(page_title='BAN 840 | Prediction Lab',layout='wide')
-st.title('BAN 840 | Prediction Lab' | Data Download)
+st.title('BAN 840 | Prediction Lab | Data Download')
 folder=Path(__file__).resolve().parents[1]/'data'
 train=load(folder/'training.csv')
 st.subheader('Download the training data')
