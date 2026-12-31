@@ -112,9 +112,13 @@ error_formulas = {
 }
 error_choice = st.selectbox(
     'Error calculation',
-    [*error_formulas, 'Custom formula'],
+    ['Select an error calculation', *error_formulas, 'Custom formula'],
+    index=0,
+    key='error_calculation_choice',
 )
-if error_choice == 'Custom formula':
+if error_choice == 'Select an error calculation':
+    error_formula = None
+elif error_choice == 'Custom formula':
     error_formula = st.text_input(
         'Formula',
         value='fitted - actual',
@@ -137,22 +141,23 @@ predictions_by_model = {
     for result in selected_results
 }
 errors_by_model = {}
-try:
-    for result in selected_results:
-        predictions = predictions_by_model[result['name']]
-        errors = [
-            calculate_error(expression=error_formula, actual=actual, fitted=fitted)
-            for actual, fitted in zip(actual_wtp, predictions)
-        ]
-        error_sum = sum(errors)
-        errors_by_model[result['name']] = {
-            'errors': errors,
-            'sum': error_sum,
-            'mean': error_sum / len(errors),
-        }
-except ValueError as error:
-    errors_by_model = None
-    st.error(f'Unable to calculate errors: {error}')
+if error_formula is not None:
+    try:
+        for result in selected_results:
+            predictions = predictions_by_model[result['name']]
+            errors = [
+                calculate_error(expression=error_formula, actual=actual, fitted=fitted)
+                for actual, fitted in zip(actual_wtp, predictions)
+            ]
+            error_sum = sum(errors)
+            errors_by_model[result['name']] = {
+                'errors': errors,
+                'sum': error_sum,
+                'mean': error_sum / len(errors),
+            }
+    except ValueError as error:
+        errors_by_model = None
+        st.error(f'Unable to calculate errors: {error}')
 
 if selected_results:
     st.subheader('Regression equations')
@@ -249,7 +254,7 @@ if errors_by_model:
         xanchor='left',
         yanchor='top',
         text='<b>Error summary</b><br>' + '<br>'.join(
-            f'{name}: sum {values["sum"]:,.4f}, mean {values["mean"]:,.4f}'
+            f'{name}: sum {values["sum"]:,.2f}, mean {values["mean"]:,.2f}'
             for name, values in errors_by_model.items()
         ),
         align='left',
@@ -280,6 +285,8 @@ st.caption(
 )
 if not selected_models:
     st.caption('Select one or both candidate models to display their errors.')
+elif error_formula is None:
+    st.caption('Select an error calculation to display residuals and summaries.')
 elif errors_by_model is not None:
     st.code(f'error = {error_formula}', language='text')
     st.dataframe(
