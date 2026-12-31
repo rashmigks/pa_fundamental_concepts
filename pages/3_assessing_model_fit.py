@@ -69,12 +69,12 @@ st.caption(
 )
 
 prior_spend = [1000, 1500, 2000, 2500, 3000]
-actual_wtp = [1515, 2005, 2495, 2985, 3500]
+actual_wtp = [1000, 2000, 2200, 2800, 3500]
 
 # The lines illustrate how total signed error and squared error can rank fits differently.
 candidates = {
-    'Candidate A': (1.0, 500.0),
-    'Candidate B': (0.996, 512.0),
+    'Candidate A': (0.8, 700.0),
+    'Candidate B': (1.4, -400.0),
 }
 
 fit_results = []
@@ -95,9 +95,9 @@ for result in fit_results:
         f"{result['intercept']:+,.2f}"
     )
 st.caption(
-    'Using fitted − actual, Candidate A has the lower signed-error sum '
-    '(0 vs. 20), while Candidate B has the lower sum of squared errors '
-    '(420 vs. 500).'
+    'Each line is closer to some observations. Using fitted − actual, '
+    'Candidate A has the lower signed-error sum (0 vs. 500), while Candidate B '
+    'has the lower sum of squared errors (310,000 vs. 440,000).'
 )
 
 st.subheader('Select candidate models and error calculation')
