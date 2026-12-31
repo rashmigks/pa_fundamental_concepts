@@ -141,6 +141,9 @@ try:
 except ValueError as error:
     st.error(f'Unable to calculate errors: {error}')
 
+error_sum = sum(calculated_errors) if calculated_errors is not None else None
+error_mean = error_sum / len(calculated_errors) if error_sum is not None else None
+
 fig = go.Figure()
 fig.add_trace(
     go.Scatter(
@@ -207,6 +210,25 @@ if calculated_errors is not None:
             showlegend=False,
         )
     )
+    fig.add_annotation(
+        x=0.02,
+        y=0.98,
+        xref='paper',
+        yref='paper',
+        xanchor='left',
+        yanchor='top',
+        text=(
+            f'<b>Error summary</b><br>'
+            f'Sum: {error_sum:,.4f}<br>'
+            f'Mean: {error_mean:,.4f}'
+        ),
+        align='left',
+        bgcolor='white',
+        bordercolor='#d0d7de',
+        borderwidth=1,
+        borderpad=8,
+        font=dict(color='#172B4D', size=12),
+    )
 
 fig.update_layout(
     height=540,
@@ -253,11 +275,9 @@ if calculated_errors is not None:
         hide_index=True,
         use_container_width=True,
     )
-    total_error = sum(calculated_errors)
-    average_error = total_error / len(calculated_errors)
     total_column, average_column = st.columns(2)
-    total_column.metric('Sum of calculated errors', f'{total_error:,.4f}')
-    average_column.metric('Average calculated error', f'{average_error:,.4f}')
+    total_column.metric('Sum of calculated errors', f'{error_sum:,.4f}')
+    average_column.metric('Average calculated error', f'{error_mean:,.4f}')
     st.caption(
         'The sum and average use the selected calculation as-is; signed errors '
         'can cancel one another.'
