@@ -96,13 +96,12 @@ for name, (candidate_slope, candidate_intercept) in candidates.items():
         }
     )
 
-st.subheader('Choose how to calculate prediction errors')
-selected_candidate = st.selectbox(
-    'Candidate model for error calculations',
+st.subheader('Select candidate models and error calculation')
+selected_models = st.multiselect(
+    'Candidate models to display',
     [result['name'] for result in fit_results],
-)
-selected_result = next(
-    result for result in fit_results if result['name'] == selected_candidate
+    default=[],
+    help='Leave this empty to show only the actual observations.',
 )
 error_formulas = {
     'Fitted − actual': 'fitted - actual',
@@ -128,21 +127,41 @@ if error_choice == 'Custom formula':
 else:
     error_formula = error_formulas[error_choice]
 
-selected_predictions = [
-    selected_result['slope'] * spend + selected_result['intercept']
-    for spend in prior_spend
+selected_results = [
+    result for result in fit_results if result['name'] in selected_models
 ]
-calculated_errors = None
-try:
-    calculated_errors = [
-        calculate_error(expression=error_formula, actual=actual, fitted=fitted)
-        for actual, fitted in zip(actual_wtp, selected_predictions)
+predictions_by_model = {
+    result['name']: [
+        result['slope'] * spend + result['intercept'] for spend in prior_spend
     ]
+    for result in selected_results
+}
+errors_by_model = {}
+try:
+    for result in selected_results:
+        predictions = predictions_by_model[result['name']]
+        errors = [
+            calculate_error(expression=error_formula, actual=actual, fitted=fitted)
+            for actual, fitted in zip(actual_wtp, predictions)
+        ]
+        error_sum = sum(errors)
+        errors_by_model[result['name']] = {
+            'errors': errors,
+            'sum': error_sum,
+            'mean': error_sum / len(errors),
+        }
 except ValueError as error:
+    errors_by_model = None
     st.error(f'Unable to calculate errors: {error}')
 
-error_sum = sum(calculated_errors) if calculated_errors is not None else None
-error_mean = error_sum / len(calculated_errors) if error_sum is not None else None
+if selected_results:
+    st.subheader('Regression equations')
+    for result in selected_results:
+        st.markdown(
+            f"**{result['name']}:** "
+            f"Predicted WTP = {result['slope']:.2f} × prior spend "
+            f"{result['intercept']:+,.2f}"
+        )
 
 fig = go.Figure()
 fig.add_trace(
@@ -157,6 +176,8 @@ fig.add_trace(
 line_x = [min(prior_spend), max(prior_spend)]
 colors = ['#0078D4', '#E66C37']
 for result, color in zip(fit_results, colors):
+    if result['name'] not in selected_models:
+        continue
     line_y = [
         result['slope'] * x + result['intercept']
         for x in line_x
@@ -171,45 +192,55 @@ for result, color in zip(fit_results, colors):
         )
     )
 
-if calculated_errors is not None:
-    error_color = colors[[result['name'] for result in fit_results].index(selected_candidate)]
-    error_line_x = []
-    error_line_y = []
-    error_midpoints = []
-    for spend, actual, fitted in zip(prior_spend, actual_wtp, selected_predictions):
-        error_line_x.extend([spend, spend, None])
-        error_line_y.extend([actual, fitted, None])
-        error_midpoints.append((actual + fitted) / 2)
-    fig.add_trace(
-        go.Scatter(
-            x=error_line_x,
-            y=error_line_y,
-            mode='lines',
-            name=f'Prediction errors: {selected_candidate}',
-            line=dict(color=error_color, width=2, dash='dot'),
-            hoverinfo='skip',
+if errors_by_model:
+    for model_index, result in enumerate(fit_results):
+        model_name = result['name']
+        if model_name not in errors_by_model:
+            continue
+        error_color = colors[model_index]
+        predictions = predictions_by_model[model_name]
+        calculated_errors = errors_by_model[model_name]['errors']
+        error_line_x = []
+        error_line_y = []
+        error_midpoints = []
+        for spend, actual, fitted in zip(prior_spend, actual_wtp, predictions):
+            error_line_x.extend([spend, spend, None])
+            error_line_y.extend([actual, fitted, None])
+            error_midpoints.append((actual + fitted) / 2)
+        fig.add_trace(
+            go.Scatter(
+                x=error_line_x,
+                y=error_line_y,
+                mode='lines',
+                name=f'Prediction errors: {model_name}',
+                line=dict(color=error_color, width=2, dash='dot'),
+                hoverinfo='skip',
+            )
         )
-    )
-    fig.add_trace(
-        go.Scatter(
-            x=prior_spend,
-            y=error_midpoints,
-            mode='markers+text',
-            name='Calculated errors',
-            marker=dict(color=error_color, size=5),
-            text=[f'{value:,.2f}' for value in calculated_errors],
-            textposition='middle right',
-            textfont=dict(color=error_color, size=11),
-            customdata=list(zip(actual_wtp, selected_predictions, calculated_errors)),
-            hovertemplate=(
-                'Prior spend: $%{x:,.0f}<br>'
-                'Actual: $%{customdata[0]:,.2f}<br>'
-                'Fitted: $%{customdata[1]:,.2f}<br>'
-                'Calculated error: %{customdata[2]:,.4f}<extra></extra>'
-            ),
-            showlegend=False,
+        text_position = (
+            'middle left' if len(errors_by_model) > 1 and model_index == 0
+            else 'middle right'
         )
-    )
+        fig.add_trace(
+            go.Scatter(
+                x=prior_spend,
+                y=error_midpoints,
+                mode='markers+text',
+                name=f'Calculated errors: {model_name}',
+                marker=dict(color=error_color, size=5),
+                text=[f'{value:,.2f}' for value in calculated_errors],
+                textposition=text_position,
+                textfont=dict(color=error_color, size=11),
+                customdata=list(zip(actual_wtp, predictions, calculated_errors)),
+                hovertemplate=(
+                    'Prior spend: $%{x:,.0f}<br>'
+                    'Actual: $%{customdata[0]:,.2f}<br>'
+                    'Fitted: $%{customdata[1]:,.2f}<br>'
+                    'Calculated error: %{customdata[2]:,.4f}<extra></extra>'
+                ),
+                showlegend=False,
+            )
+        )
     fig.add_annotation(
         x=0.02,
         y=0.98,
@@ -217,10 +248,9 @@ if calculated_errors is not None:
         yref='paper',
         xanchor='left',
         yanchor='top',
-        text=(
-            f'<b>Error summary</b><br>'
-            f'Sum: {error_sum:,.4f}<br>'
-            f'Mean: {error_mean:,.4f}'
+        text='<b>Error summary</b><br>' + '<br>'.join(
+            f'{name}: sum {values["sum"]:,.4f}, mean {values["mean"]:,.4f}'
+            for name, values in errors_by_model.items()
         ),
         align='left',
         bgcolor='white',
@@ -241,43 +271,52 @@ fig.update_xaxes(showgrid=True, gridcolor='#e1e7ee')
 fig.update_yaxes(showgrid=True, gridcolor='#e1e7ee')
 st.plotly_chart(fig, use_container_width=True)
 
-st.subheader('Regression equations')
-for result in fit_results:
-    st.markdown(
-        f"**{result['name']}:** "
-        f"Predicted WTP = {result['slope']:.2f} × prior spend "
-        f"{result['intercept']:+,.2f}"
-    )
-
 st.subheader('Compare prediction errors')
 st.caption(
-    'Vertical dotted lines connect each actual value to its fitted value for '
-    'the selected candidate. Labels show the chosen calculation; hover over a '
-    'label for the actual and fitted values. Custom formulas may use actual, '
+    'Vertical dotted lines connect actual values to fitted values for the '
+    'selected candidates. Labels show the chosen calculation; hover over a '
+    'label for actual and fitted values. Custom formulas may use actual, '
     'fitted, arithmetic operators, and abs(...).'
 )
-if calculated_errors is not None:
+if not selected_models:
+    st.caption('Select one or both candidate models to display their errors.')
+elif errors_by_model is not None:
     st.code(f'error = {error_formula}', language='text')
     st.dataframe(
         [
             {
+                'Candidate': result['name'],
                 'Observation': index,
                 'Prior annual spend ($)': spend,
                 'Actual WTP ($)': actual,
                 'Fitted WTP ($)': round(fitted, 2),
                 'Calculated error': round(error_value, 4),
             }
+            for result in selected_results
             for index, (spend, actual, fitted, error_value) in enumerate(
-                zip(prior_spend, actual_wtp, selected_predictions, calculated_errors),
+                zip(
+                    prior_spend,
+                    actual_wtp,
+                    predictions_by_model[result['name']],
+                    errors_by_model[result['name']]['errors'],
+                ),
                 start=1,
             )
         ],
         hide_index=True,
         use_container_width=True,
     )
-    total_column, average_column = st.columns(2)
-    total_column.metric('Sum of calculated errors', f'{error_sum:,.4f}')
-    average_column.metric('Average calculated error', f'{error_mean:,.4f}')
+    for result in selected_results:
+        total_column, average_column = st.columns(2)
+        error_summary = errors_by_model[result['name']]
+        total_column.metric(
+            f"{result['name']} sum of errors",
+            f"{error_summary['sum']:,.4f}",
+        )
+        average_column.metric(
+            f"{result['name']} mean error",
+            f"{error_summary['mean']:,.4f}",
+        )
     st.caption(
         'The sum and average use the selected calculation as-is; signed errors '
         'can cancel one another.'
