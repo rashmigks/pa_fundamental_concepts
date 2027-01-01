@@ -318,4 +318,5 @@ st.markdown(
     '- The best-fit model does very well on surveyed customers.\n'
     '- Will it also perform well in predicting the willingness to pay for customers that have not been surveyed?\n'
     '- How can we tell?\n'
+    '- Overfitting vs. underfitting vs. generalizability\n'
 )
