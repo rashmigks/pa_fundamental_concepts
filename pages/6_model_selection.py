@@ -213,4 +213,5 @@ st.markdown(
     '- Which model should we choose to use going forward?\n'
     '- Could there be a better prediction model?\n'
     '- Are there other criteria that we should consider in selecting a model?\n'
+    '- What makes a model good? What makes it useful?\n'
 )
