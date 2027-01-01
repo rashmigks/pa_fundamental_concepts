@@ -206,3 +206,11 @@ if training and validation:
             )
 elif not training_text.strip() or not validation_text.strip():
     st.info('Paste both training and validation tables to compare model performance.')
+st.subheader('Discussion questions')
+st.markdown(
+    '- Which model fits the historical data the best?\n'
+    '- Which model has the lowest prediction error with the validation data?\n'
+    '- Which model should we choose to use going forward?\n'
+    '- Could there be a better prediction model?\n'
+    '- Are there other criteria that we should consider in selecting a model?\n'
+)
